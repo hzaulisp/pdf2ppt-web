@@ -43,6 +43,7 @@ from .utils import (
     int_to_rgb,
     is_symbol_font,
     map_font,
+    rect_area,
 )
 from .watermark import WatermarkReport
 
@@ -298,7 +299,7 @@ def _content_orders(
         for k, d in enumerate(drawings):
             r = fitz.Rect(d.get("rect") or (0, 0, 0, 0))
             thin = r.width <= 2.5 or r.height <= 2.5
-            if thin and r.intersects(gb) and (r & gb).get_area() > 0:
+            if thin and r.intersects(gb) and rect_area((r & gb)) > 0:
                 cand.append(dr_orders[k] if k < len(dr_orders) else 0)
         grid_orders.append(min(cand) if cand else n - 1)
     return img_orders, dr_orders, grid_orders
@@ -1421,7 +1422,7 @@ def _detect_table_grids(page: fitz.Page) -> List[Dict]:
     vlines: List[Tuple[float, float, float]] = []  # (x_center, y0, y1)
     for d in page.get_drawings():
         r = fitz.Rect(d.get("rect"))
-        if r.is_empty or r.get_area() / page_area > 0.85:
+        if r.is_empty or rect_area(r) / page_area > 0.85:
             continue
         w, h = r.width, r.height
         # 只接受接近水平/垂直的细长矩形（表格线）；斜线/水印不算
@@ -1531,7 +1532,7 @@ def _detect_filled_header_tables(page: fitz.Page) -> List[Dict]:
         if not fill or len(fill) < 3:
             continue
         r = fitz.Rect(dr.get("rect") or (0, 0, 0, 0))
-        if r.width < 20 or r.height < 12 or r.get_area() > 0.5 * page_area:
+        if r.width < 20 or r.height < 12 or rect_area(r) > 0.5 * page_area:
             continue
         fr, fg, fb = (float(fill[0]), float(fill[1]), float(fill[2]))
         is_header = (fr > 0.5 and fg < 0.25 and fb < 0.25) or (
@@ -1738,9 +1739,9 @@ def _all_table_grids(page: fitz.Page) -> List[Dict]:
         grid["v"] = [(x, hy0, hy1) for x in hxs] + list(grid.get("v", []))
     for g in _detect_filled_header_tables(page):
         gb = g["bbox"]
-        ga = max(1.0, gb.get_area())
+        ga = max(1.0, rect_area(gb))
         if any(
-            (gb & old["bbox"]).get_area() > 0.5 * min(ga, max(1.0, old["bbox"].get_area()))
+            rect_area((gb & old["bbox"])) > 0.5 * min(ga, max(1.0, rect_area(old["bbox"])))
             for old in grids
         ):
             continue
@@ -1885,7 +1886,7 @@ def _add_tables(
             if r.width < 4 or r.height < 3:
                 continue
             # 排除整页背景/大面积矩形（白底、卡片底），它们不该成为单元格底色
-            if r.get_area() > 0.5 * page.rect.width * page.rect.height:
+            if rect_area(r) > 0.5 * page.rect.width * page.rect.height:
                 continue
             fills.append((r, (int(round(fc[0]*255)), int(round(fc[1]*255)), int(round(fc[2]*255)))))
     except Exception:
@@ -1970,7 +1971,7 @@ def _add_tables(
                 # 正文行（宽度远超格宽）与竖跨多行的长段落不算表格内容
                 if r.height > gbox.height * 1.5 or r.width > gbox.width * 2.0:
                     continue
-                a = gbox.get_area()
+                a = rect_area(gbox)
                 if a < best_area:
                     best_area, best = a, origin
             return best
@@ -1981,7 +1982,7 @@ def _add_tables(
             # 如果 span 同时明显压到两个以上组，说明它横跨单元格，必须拆字
             crossing = [
                 o for o, gb in group_boxes.items()
-                if (sr & gb).get_area() > 0.12 * max(1.0, sr.get_area())
+                if rect_area((sr & gb)) > 0.12 * max(1.0, rect_area(sr))
             ]
             if best is not None and len(crossing) <= 1:
                 group_spans.setdefault(best, []).append(sp)
@@ -2064,12 +2065,12 @@ def _add_tables(
                 group_box = fitz.Rect(gx0, gy0, gx1, gy1)
                 # 单元格底色：若源 PDF 有实色矩形覆盖该格 >50%，填回该色（如表头红底）；
                 # 否则显式 noFill，避免 PPT 主题样式残留（兼容"原表格无底色"的文档）。
-                garea = max(1.0, group_box.get_area())
+                garea = max(1.0, rect_area(group_box))
                 # 按面积升序：优先取最贴合该格的小矩形（表头红条），
                 # 避免整页白底矩形抢先匹配导致表头被填成白色。
                 cover = None
-                for fr, rgb in sorted(fills, key=lambda t: t[0].get_area()):
-                    if (fr & group_box).get_area() > 0.5 * garea:
+                for fr, rgb in sorted(fills, key=lambda t: rect_area(t[0])):
+                    if rect_area((fr & group_box)) > 0.5 * garea:
                         cover = rgb
                         break
                 if cover is not None:
@@ -2193,8 +2194,8 @@ def _add_images(slide, images: Sequence[ImageBlock], tf_transform: Transform, dp
 
 def _in_any_rect(rect: fitz.Rect, rects: Sequence[fitz.Rect], ratio: float = 0.8) -> bool:
     for r in rects:
-        inter = (rect & r).get_area()
-        if inter > ratio * max(rect.get_area(), 1):
+        inter = rect_area((rect & r))
+        if inter > ratio * max(rect_area(rect), 1):
             return True
     return False
 
@@ -2602,7 +2603,7 @@ def _add_shapes(
             if not rect:
                 continue
             rect = fitz.Rect(rect)
-            area = rect.get_area()
+            area = rect_area(rect)
             w, h = rect.width, rect.height
 
             # 跳过 Type3 字形轮廓：
@@ -3345,7 +3346,7 @@ def build_native(
                 rr = fitz.Rect(dr.get("rect") or (0, 0, 0, 0))
                 # 必须是大面积实心底（红条/深色块），不能是 Type3 字形轮廓，
                 # 否则正文自己的字形会把自身文字误判成白字而消失。
-                if rr.get_area() < 2000:
+                if rect_area(rr) < 2000:
                     continue
                 if any(
                     tb.x0 - 2 <= rr.x0 and rr.x1 <= tb.x1 + 2

@@ -45,6 +45,7 @@ from .utils import (
     fit_scale_and_offset,
     font_size_pt,
     map_font,
+    rect_area,
     rgb_color,
 )
 
@@ -515,7 +516,7 @@ def _in_rect(inner, outer, threshold: float = 0.6) -> bool:
     a = fitz.Rect(inner)
     b = fitz.Rect(outer)
     inter = a & b
-    return inter.get_area() > threshold * max(a.get_area(), 1)
+    return rect_area(inter) > threshold * max(rect_area(a), 1)
 
 
 def _is_watermark_line(line, wm_hits, page) -> bool:
@@ -546,8 +547,8 @@ def _is_watermark_line(line, wm_hits, page) -> bool:
         # 小水印：bbox 高度重合
         if hit.redact:
             a, b = fitz.Rect(line.bbox), fitz.Rect(hit.rect)
-            inter = (a & b).get_area()
-            union = max(a.get_area() + b.get_area() - inter, 1)
+            inter = rect_area((a & b))
+            union = max(rect_area(a) + rect_area(b) - inter, 1)
             if inter / union > 0.85:
                 return True
     return False

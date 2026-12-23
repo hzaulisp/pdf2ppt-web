@@ -25,6 +25,8 @@ from typing import List, Optional, Sequence, Tuple
 
 import fitz
 
+from .utils import rect_area
+
 logger = logging.getLogger("pdf2ppt.ocr_overlay")
 
 # OCR 引擎单例（延迟加载，避免无 OCR 时 import 报错）
@@ -242,7 +244,7 @@ def detect_text_image_regions(page: fitz.Page, char_rows: Sequence[fitz.Rect]) -
         top_title = r.y1 <= 85 and 150 <= w <= 700 and 15 <= h <= 45
         if not top_title:
             continue
-        if any((r & cr).get_area() > 0.35 * min(r.get_area(), cr.get_area()) for cr in char_rows):
+        if any(rect_area(r & cr) > 0.35 * min(rect_area(r), rect_area(cr)) for cr in char_rows):
             continue
         # 已有文字层覆盖的图不重复 OCR
         spans = _text_spans_in_rect(page, r)

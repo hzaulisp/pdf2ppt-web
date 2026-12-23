@@ -300,6 +300,18 @@ def clean_text(text: str) -> str:
 # 坐标换算
 # ---------------------------------------------------------------------------
 
+def rect_area(rect) -> float:
+    """矩形面积（pt²），兼容所有 PyMuPDF 版本。
+
+    PyMuPDF 2.x 的 Rect 有 get_area()，但 1.2x 系列部分版本没有；
+    直接用 width*height 最稳，且语义一致。
+    """
+    try:
+        return float(rect.width) * float(rect.height)
+    except Exception:
+        return 0.0
+
+
 def bbox_to_emu(
     bbox,
     page_width_pt: float,

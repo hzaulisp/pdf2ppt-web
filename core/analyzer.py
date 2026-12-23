@@ -20,7 +20,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import fitz  # PyMuPDF
 
-from .utils import clean_text, int_to_rgb, effective_bold, font_name_is_italic
+from .utils import clean_text, int_to_rgb, effective_bold, font_name_is_italic, rect_area
 
 logger = logging.getLogger("pdf2ppt.analyzer")
 
@@ -585,7 +585,7 @@ def detect_vector_figures(page: fitz.Page, table_rects: Sequence[fitz.Rect]) -> 
         # 排除与表格重叠的绘图
         overlap = False
         for tr in table_rects:
-            if padded.intersects(tr) and (padded & tr).get_area() > 0.5 * padded.get_area():
+            if padded.intersects(tr) and rect_area((padded & tr)) > 0.5 * rect_area(padded):
                 overlap = True
                 break
         if not overlap:
@@ -597,7 +597,7 @@ def detect_vector_figures(page: fitz.Page, table_rects: Sequence[fitz.Rect]) -> 
         for i, existing in enumerate(merged):
             if rect.intersects(existing):
                 union = rect | existing
-                if union.get_area() / page_area < 0.85:
+                if rect_area(union) / page_area < 0.85:
                     merged[i] = union
                 break
         else:
@@ -703,7 +703,7 @@ def analyze_page(
         bbox = fitz.Rect(block.get("bbox", (0, 0, 0, 0)))
         # 跳过大部分落在表格内的文本块（避免与表格重复）
         if table_rects and any(
-            (bbox & tr).get_area() > 0.6 * max(bbox.get_area(), 1) for tr in table_rects
+            rect_area((bbox & tr)) > 0.6 * max(rect_area(bbox), 1) for tr in table_rects
         ):
             continue
 

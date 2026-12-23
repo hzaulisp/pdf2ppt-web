@@ -25,7 +25,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import fitz  # PyMuPDF
 
-from .utils import luminance
+from .utils import luminance, rect_area
 
 logger = logging.getLogger("pdf2ppt.watermark")
 
@@ -267,7 +267,7 @@ def _merge_hits(hits: List[WaterMarkHit], tolerance: float = 2.0) -> List[WaterM
                 if m.page_index != page_index:
                     continue
                 a, b = m.rect, h.rect
-                if (a & b).get_area() > 0 or (
+                if rect_area((a & b)) > 0 or (
                     abs(a.x0 - b.x0) <= tolerance and abs(a.y0 - b.y0) <= tolerance
                 ):
                     m.rect = a | b
