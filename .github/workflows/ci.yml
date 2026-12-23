@@ -8,11 +8,19 @@ on:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    # 3.9 需要 ubuntu-22.04：ubuntu-latest(26.04) 已不再提供它的预编译包。
+    # 其余版本用 ubuntu-latest 即可。
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.11", "3.13"]
+        include:
+          - os: ubuntu-22.04
+            python-version: "3.9"
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.13"
 
     steps:
       - uses: actions/checkout@v4
