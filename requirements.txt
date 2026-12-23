@@ -1,0 +1,5 @@
+pymupdf>=1.23.0
+python-pptx>=0.6.21
+pillow>=9.0.0
+numpy>=1.19.0
+rapidocr_onnxruntime>=1.2.0

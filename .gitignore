@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.log
+.venv/
+venv/
+*.pptx
+*.pdf
+!examples/sample.pdf
+.DS_Store
+Thumbs.db

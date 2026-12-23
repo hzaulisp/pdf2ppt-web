@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 转可编辑 PPT</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: linear-gradient(135deg, #eef3fb 0%, #f7f9fc 100%);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    color: #23324a; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 680px; background: #fff; border-radius: 18px;
+    box-shadow: 0 12px 40px rgba(40, 80, 160, .10); padding: 38px 40px 34px;
+  }
+  h1 { font-size: 24px; text-align: center; color: #1f3a68; }
+  .sub { text-align: center; color: #8a97ab; font-size: 13px; margin: 8px 0 26px; }
+  .drop {
+    border: 2px dashed #6f9df0; border-radius: 14px; background: #f6faff;
+    padding: 46px 20px; text-align: center; cursor: pointer; transition: .2s;
+  }
+  .drop:hover, .drop.over { background: #eaf2ff; border-color: #2f6fe0; }
+  .drop .icon { font-size: 46px; }
+  .drop .t1 { font-size: 17px; font-weight: 700; color: #2c5aa0; margin-top: 10px; }
+  .drop .t2 { font-size: 13px; color: #92a0b5; margin-top: 8px; }
+  .tip { font-size: 12px; color: #9aa6b8; text-align: center; margin-top: 14px; }
+  .list { margin-top: 22px; }
+  .item {
+    border: 1px solid #e6ecf5; border-radius: 10px; padding: 14px 16px;
+    margin-bottom: 12px; display: flex; align-items: center; gap: 12px;
+  }
+  .fname { flex: 1; font-size: 14px; word-break: break-all; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 20px; background: #eef3fb; color: #5a6b86; white-space: nowrap; }
+  .badge.done { background: #e5f7ee; color: #12864f; }
+  .badge.error { background: #fdeaea; color: #c0392b; }
+  .bar { height: 6px; border-radius: 6px; background: #edf1f7; overflow: hidden; margin-top: 10px; }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#5b8ff9,#2f6fe0); transition: width .3s; }
+  a.dl {
+    font-size: 13px; color: #fff; background: #2f6fe0; text-decoration: none;
+    padding: 7px 14px; border-radius: 8px; white-space: nowrap;
+  }
+  a.dl:hover { background: #2159c4; }
+  .msg { font-size: 12px; color: #8a97ab; margin-top: 6px; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>PDF 转可编辑 PPT</h1>
+  <div class="sub">本地转换 · 保留样式字体表格 · 自动去水印 · 无需联网</div>
+
+  <div class="drop" id="drop">
+    <div class="icon">📄</div>
+    <div class="t1">把 PDF 拖到这里，或点击选择</div>
+    <div class="t2">转换后在原页面直接下载 PPTX</div>
+  </div>
+  <input type="file" id="file" accept="application/pdf,.pdf" multiple class="hide">
+  <div class="tip">支持一次拖入多个文件，逐个转换</div>
+
+  <div class="list" id="list"></div>
+</div>
+
+<script>
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('file');
+const list = document.getElementById('list');
+
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { handleFiles([...e.target.files]); e.target.value=''; });
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); e.stopPropagation(); drop.classList.add('over');
+}));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); e.stopPropagation(); drop.classList.remove('over');
+}));
+drop.addEventListener('drop', e => {
+  const files = [...e.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  if (files.length) handleFiles(files); else alert('请拖入 PDF 文件');
+});
+
+function el(tag, cls, html) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html !== undefined) n.innerHTML = html;
+  return n;
+}
+
+function handleFiles(files) {
+  files.forEach(f => {
+    const item = el('div','item');
+    const fname = el('div','fname', f.name);
+    const badge = el('span','badge','排队中');
+    const bar = el('div','bar'); const fill = el('i'); bar.appendChild(fill);
+    const msg = el('div','msg','准备上传…');
+    const row = el('div'); row.style.cssText='display:flex;align-items:center;gap:12px;';
+    row.appendChild(fname); row.appendChild(badge);
+    item.appendChild(row); item.appendChild(bar); item.appendChild(msg);
+    list.insertBefore(item, list.firstChild);
+
+    const fd = new FormData(); fd.append('file', f, f.name);
+    fetch('/api/convert', {method:'POST', body:fd})
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        poll(data.task_id, badge, fill, msg, item);
+      })
+      .catch(err => {
+        badge.textContent='失败'; badge.className='badge error';
+        msg.textContent = err.message;
+      });
+  });
+}
+
+function poll(taskId, badge, fill, msg, item) {
+  const tick = () => {
+    fetch('/api/status?task=' + encodeURIComponent(taskId))
+      .then(r => r.json())
+      .then(s => {
+        fill.style.width = (s.progress||0) + '%';
+        msg.textContent = s.message || '';
+        if (s.state === 'done') {
+          badge.textContent='完成'; badge.className='badge done';
+          msg.textContent='转换完成，点击右侧下载';
+          const a = el('a','dl','下载 PPTX');
+          a.href = '/api/download?task=' + encodeURIComponent(taskId);
+          item.querySelector('.bar').after(a);
+          return;
+        }
+        if (s.state === 'error') {
+          badge.textContent='失败'; badge.className='badge error';
+          msg.textContent = s.message || '转换失败';
+          return;
+        }
+        setTimeout(tick, 500);
+      })
+      .catch(() => setTimeout(tick, 1000));
+  };
+  tick();
+}
+</script>
+</body>
+</html>
