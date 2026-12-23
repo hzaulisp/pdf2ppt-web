@@ -75,13 +75,28 @@ class WatermarkReport:
 # 文本规范化
 # ---------------------------------------------------------------------------
 
-_PAGE_NUMBER_RE = re.compile(r"(第?\s*\d+\s*页?)|\bpage\s*\d+\b", re.IGNORECASE)
+# 整段仅仅是页码（「第 3 页」「3」「Page 3」「- 3 -」）时才归一为占位符。
+# 必须是"整段匹配"，不能用正则从长文本里抠掉「第 N 页」——那会把
+# 「第 1 页 季度销售分析」和「第 2 页 季度销售分析」并成同一个字符串，
+# 导致 3 页标题被算作跨页重复、触发 large-repeated 规则整段删除（已修复）。
+_PURE_PAGE_NUMBER_RE = re.compile(
+    r"^(?:[-–—·\s]*(?:第\s*\d+\s*页|page\s*\d+|\d+|[-–—]\s*\d+\s*[-–—])\s*[-–—·]*)$",
+    re.IGNORECASE,
+)
 
 
 def _normalize_text(text: str) -> str:
-    text = (text or "").strip()
-    text = _PAGE_NUMBER_RE.sub("", text)
-    return re.sub(r"\s+", "", text)
+    """归一化文本用于"跨页重复"比对。
+
+    纯页码（如「第 1 页」「Page 2」「3」）返回空串，不参与重复统计——
+    每页页码本来就各不相同，若参与统计会把页码当成水印删掉。
+    含实质内容的文本则**原样保留数字**，避免把「第 1 页 季度销售分析」
+    和「第 2 页 季度销售分析」并成同一个字符串而误判为跨页重复。
+    """
+    raw = (text or "").strip()
+    if _PURE_PAGE_NUMBER_RE.match(raw):
+        return ""
+    return re.sub(r"\s+", "", raw)
 
 
 def _is_short(text: str) -> bool:

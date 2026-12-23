@@ -1,0 +1,40 @@
+name: smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      # OCR 引擎（rapidocr_onnxruntime）体积大且首次运行会下载模型，
+      # CI 只跑纯转换链路；同时这也验证了"缺少 OCR 依赖时自动降级"的路径。
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pymupdf python-pptx pillow numpy
+
+      - name: Compile check
+        run: python -m compileall -q web_app.py engine.py convert.py core tests
+
+      - name: Run smoke test
+        run: python tests/smoke_test.py
+
+      - name: Import web app
+        run: python -c "import web_app; print('web_app import ok')"

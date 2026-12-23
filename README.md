@@ -4,6 +4,8 @@
 
 把 PDF 拖进网页，几秒后下载**可编辑的 PowerPoint 文件**：文字、表格、形状都是原生对象，不是整页图片。全程在本机完成，**不联网、不上传、不需要 API Key**。
 
+[English](README.en.md)
+
 ---
 
 ## 快速开始
@@ -68,6 +70,8 @@ pdf2ppt-web/
 │   ├── ocr_overlay.py   # OCR 文字补全
 │   ├── image_table.py   # 位图表格重建
 │   └── utils.py         # 字体映射 / 颜色 / 坐标换算
+├── examples/            # 样例 PDF 及生成脚本
+├── tests/               # 冒烟测试（无需联网）
 ├── requirements.txt
 └── 启动网页版.bat        # Windows 启动脚本
 ```
@@ -104,4 +108,4 @@ pdf2ppt-web/
 
 ## 许可
 
-MIT
+MIT — 见 [LICENSE](LICENSE)。
